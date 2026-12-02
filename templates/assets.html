@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% set active = 'assets' %}
+{% block body %}
+<div class="row" style="justify-content:space-between;align-items:flex-end">
+  <div>
+    <h1>Asset register</h1>
+    <div class="sub">{{ facility.name }} &middot; {{ rows|length }} devices</div>
+  </div>
+  <form method="get" class="row">
+    <input name="q" value="{{ q }}" placeholder="control number, description, model">
+    <select name="status">
+      <option value="">Any status</option>
+      {% for s in ['Installed', 'In Use', 'In Storage', 'Retired', 'Lost'] %}
+      <option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:14px">
+<table>
+  <thead><tr><th>Control</th><th>Description</th><th>Class</th><th>Manufacturer / model</th><th>Location</th><th>Status</th><th>Open</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="mono"><a href="/assets/{{ r.control_number }}">{{ r.control_number }}</a></td>
+      <td>{{ r.description }}</td>
+      <td class="sub">{{ r.class_name or '' }}</td>
+      <td class="sub">{{ r.manufacturer or '' }} {{ r.model or '' }}</td>
+      <td class="sub">{{ r.location or '' }}</td>
+      <td class="sub">{{ r.install_status }}</td>
+      <td class="mono">{{ r.open_wos or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="sub">No assets. Run the seed or import a register.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% set active = 'wo' %}
+{% block body %}
+<div class="row" style="justify-content:space-between;align-items:flex-end">
+  <div>
+    <h1>Work orders</h1>
+    <div class="sub">{{ facility.name }} &middot; {{ rows|length }} shown</div>
+  </div>
+  <form method="get" class="row">
+    <input name="q" value="{{ q }}" placeholder="number, description, control number">
+    <select name="view">
+      <option value="open" {{ 'selected' if view == 'open' }}>Open</option>
+      <option value="pm" {{ 'selected' if view == 'pm' }}>Preventive maintenance</option>
+      <option value="closed" {{ 'selected' if view == 'closed' }}>Closed</option>
+      <option value="all" {{ 'selected' if view == 'all' }}>All</option>
+    </select>
+    <select name="tech">
+      <option value="">Anyone</option>
+      {% for t in techs %}<option value="{{ t.id }}" {{ 'selected' if tech == t.id|string }}>{{ t.name }}</option>{% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:14px">
+<table>
+  <thead><tr><th>Number</th><th>Type</th><th>Asset</th><th>State</th><th>P</th><th>Assigned</th><th>Opened</th><th>Description</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="mono"><a href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+      <td class="sub">{{ r.work_order_type }}</td>
+      <td class="mono">{{ r.control_number or '' }}</td>
+      <td><span class="badge {{ 'b-ok' if r.state == 3 else ('b-new' if r.state == 1 else ('b-wait' if r.state in (10,12,15,16) else 'b-wip')) }}">{{ state_label(r.state) }}</span></td>
+      <td class="mono">{{ r.priority }}</td>
+      <td class="sub">{{ r.tech_name or '' }}</td>
+      <td class="mono sub">{{ r.opened_at[:10] }}</td>
+      <td class="sub">{{ r.short_description }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="sub">Nothing matches that filter.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

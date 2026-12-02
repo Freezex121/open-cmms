@@ -1,0 +1,6 @@
+data/cmms.db
+data/server.log
+data/shots/
+__pycache__/
+*.pyc
+.venv/

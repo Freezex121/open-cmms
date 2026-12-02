@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title or 'Open CMMS' }}</title>
+<style>
+:root{
+  --bg:#0f1216; --panel:#161b22; --panel2:#1b222c; --line:#2a3341; --text:#e6edf3;
+  --muted:#8b98a9; --accent:#4c9aff; --good:#3fb950; --warn:#d29922; --bad:#f85149;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header.top{display:flex;align-items:center;gap:22px;padding:10px 20px;background:var(--panel);
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.4px;color:var(--text)}
+nav{display:flex;gap:16px;flex-wrap:wrap}
+nav a{color:var(--muted);padding:4px 2px;border-bottom:2px solid transparent}
+nav a.on,nav a:hover{color:var(--text);border-bottom-color:var(--accent);text-decoration:none}
+.spacer{flex:1}
+select,input,textarea,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:6px;padding:6px 9px;font:inherit}
+button{cursor:pointer;background:#22303f;border-color:#35506e}
+button:hover{background:#2b3d51}
+button.primary{background:var(--accent);border-color:var(--accent);color:#08131f;font-weight:600}
+button.danger{background:#4a1d1d;border-color:#7a2b2b}
+main{padding:20px;max-width:1280px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px;color:var(--text)}
+h3{font-size:13px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.sub{color:var(--muted);font-size:13px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.15fr .85fr}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .n{font-size:28px;font-weight:700;font-family:var(--mono)}
+.stat .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#141a21}
+.mono{font-family:var(--mono);font-size:12.5px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;
+  border:1px solid var(--line);background:#1d2530;white-space:nowrap}
+.b-new{color:#79c0ff;border-color:#1f4a72}
+.b-wip{color:#d2a8ff;border-color:#4a3570}
+.b-wait{color:var(--warn);border-color:#5c4515}
+.b-ok{color:var(--good);border-color:#1d4a2a}
+.b-vendor{color:#ffa657;border-color:#6b3d12}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.formrow{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.formrow label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.formrow .wide{grid-column:1/-1}
+.bar{height:8px;background:#202934;border-radius:4px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--good)}
+.err{background:#3b1a1a;border:1px solid #7a2b2b;padding:8px 12px;border-radius:6px;color:#ffb4ae}
+.note{background:var(--panel2);border-left:3px solid var(--line);padding:10px 12px;border-radius:0 6px 6px 0;margin-bottom:9px}
+.note .meta{color:var(--muted);font-size:12px;margin-bottom:4px}
+.note p{margin:0;white-space:pre-wrap}
+footer{color:var(--muted);font-size:12px;padding:24px 20px;text-align:center}
+code{font-family:var(--mono);background:#202934;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Open CMMS</a>
+  <nav>
+    <a href="/" class="{{ 'on' if active == 'dash' }}">Dashboard</a>
+    <a href="/work-orders" class="{{ 'on' if active == 'wo' }}">Work orders</a>
+    <a href="/pm" class="{{ 'on' if active == 'pm' }}">PM batch</a>
+    <a href="/assets" class="{{ 'on' if active == 'assets' }}">Assets</a>
+    <a href="/parts" class="{{ 'on' if active == 'parts' }}">Parts</a>
+    <a href="/reports" class="{{ 'on' if active == 'reports' }}">Reports</a>
+  </nav>
+  <span class="spacer"></span>
+  {% if facilities %}
+  <select onchange="location.href=location.pathname+'?facility='+this.value">
+    {% for f in facilities %}
+    <option value="{{ f.id }}" {{ 'selected' if facility and f.id == facility.id }}>{{ f.name }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+</header>
+<main>
+{% block body %}{% endblock %}
+</main>
+<footer>Open CMMS. Local data, no cloud calls.</footer>
+</body>
+</html>

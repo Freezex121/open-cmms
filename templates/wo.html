@@ -1,0 +1,156 @@
+{% extends "base.html" %}{% set active = 'wo' %}
+{% block body %}
+{% if request.query_params.get('error') %}<div class="err">{{ request.query_params.get('error') }}</div>{% endif %}
+<div class="row" style="justify-content:space-between;align-items:flex-start">
+  <div>
+    <h1><span class="mono">{{ w.number }}</span> &middot; {{ w.work_order_type }}</h1>
+    <div class="sub">{{ w.short_description }}</div>
+  </div>
+  <div class="row">
+    <span class="badge {{ 'b-ok' if w.state == 3 else ('b-new' if w.state == 1 else ('b-wait' if w.state in (10,12,15,16) else 'b-wip')) }}">{{ state_label(w.state) }}</span>
+    <span class="badge">P{{ w.priority }}</span>
+    <a href="/assets/{{ w.control_number }}"><button>Asset record</button></a>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Record</h2>
+    <table>
+      <tbody>
+        <tr><th style="width:150px">Asset</th><td><a class="mono" href="/assets/{{ w.control_number }}">{{ w.control_number or 'none' }}</a>
+          <div class="sub">{{ w.asset_desc }} {{ w.manufacturer or '' }} {{ w.model or '' }}</div></td></tr>
+        <tr><th>Class / procedure</th><td>{{ w.class_name or 'unclassified' }}</td></tr>
+        <tr><th>Location</th><td>{{ w.location or '' }}</td></tr>
+        <tr><th>Assigned to</th><td>{{ w.tech_name or 'Unassigned' }}</td></tr>
+        <tr><th>Opened</th><td class="mono">{{ w.opened_at }}</td></tr>
+        <tr><th>Due</th><td class="mono">{{ w.due_date or '' }}</td></tr>
+        <tr><th>Complete date</th><td class="mono">{{ w.service_date or '' }}</td></tr>
+        <tr><th>Closed</th><td class="mono">{{ w.closed_at or '' }} {% if w.closer %}<span class="sub">by {{ w.closer }}</span>{% endif %}</td></tr>
+        <tr><th>Result code</th><td>{{ w.result_code or '' }}</td></tr>
+        <tr><th>Fault code</th><td>{{ w.fault_code or '' }}</td></tr>
+        <tr><th>Description</th><td style="white-space:pre-wrap">{{ w.description or '' }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Actions</h2>
+    {% if w.state != 3 %}
+    <form method="post" action="/work-orders/{{ w.number }}/state" class="row" style="margin-bottom:14px">
+      <select name="state">
+        {% for k, v in STATES.items() %}
+        <option value="{{ k }}" {{ 'selected' if k == w.state }}>{{ k }} - {{ v }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Set state</button>
+    </form>
+
+    {% else %}
+      <div class="card" style="background:var(--panel2);border-color:#1d4a2a;padding:10px 12px">
+        <strong>Closed {{ (w.closed_at or '')[:10] }}</strong>
+        <div class="sub">State changes and cost edits are locked. An addendum note can still be appended below.</div>
+      </div>
+    {% endif %}
+
+    <h3>Add a technician note</h3>
+    <form method="post" action="/work-orders/{{ w.number }}/note">
+      <div class="formrow">
+        <label>Technician
+          <select name="tech_id">{% for t in techs %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+        </label>
+        <label>Work date<input type="date" name="work_date" value="{{ today }}"></label>
+        <label>Minutes<input type="number" name="minutes" min="0" step="5" placeholder="30"></label>
+        <label>&nbsp;</label>
+        <label class="wide">Summary<textarea name="summary" rows="3" placeholder="What was found, what was done, what happens next"></textarea></label>
+      </div>
+      <div style="margin-top:10px"><button class="primary" type="submit">Add note</button></div>
+    </form>
+
+    {% if w.state != 3 %}
+    <h3>Close out</h3>
+    <form method="post" action="/work-orders/{{ w.number }}/close">
+      <div class="formrow">
+        <label>Result code
+          <select name="result_code">
+            <option value="">select</option>
+            {% for c in result_codes %}<option value="{{ c.code }}">{{ c.code }} - {{ c.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Fault code {% if not fault_required %}<span class="sub">(not used for PM)</span>{% endif %}
+          <select name="fault_code">
+            <option value="">none</option>
+            {% for c in fault_codes %}<option value="{{ c.code }}">{{ c.code }} - {{ c.label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Technician
+          <select name="tech_id">{% for t in techs %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+        </label>
+        <label>Minutes<input type="number" name="minutes" min="0" step="5"></label>
+        <label class="wide">Closing summary<textarea name="summary" rows="3" placeholder="Passed inspection, no defects. Or what fixed it."></textarea></label>
+      </div>
+      <div style="margin-top:10px"><button class="primary" type="submit">Close work order</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px" id="cost">
+  <h2>Cost lines</h2>
+  <table>
+    <thead><tr><th>Kind</th><th>Tech</th><th>Date</th><th>Minutes</th><th>Part</th><th>Qty</th><th>Unit</th><th>Summary</th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td>{{ i.kind }}</td>
+        <td class="sub">{{ i.tech_name or '' }}</td>
+        <td class="mono">{{ i.work_date or '' }}</td>
+        <td class="mono">{{ i.minutes or '' }}</td>
+        <td class="mono">{{ i.part_number or '' }}</td>
+        <td class="mono">{{ i.quantity or '' }}</td>
+        <td class="mono">{{ '%.2f'|format(i.unit_cost) if i.unit_cost else '' }}</td>
+        <td class="sub">{{ i.summary or i.description or '' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="sub">No labour or parts recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if w.state != 3 %}
+  <div class="grid g2" style="margin-top:12px">
+    <form method="post" action="/work-orders/{{ w.number }}/labor">
+      <h3>Log labour</h3>
+      <div class="row">
+        <select name="tech_id">{% for t in techs %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+        <input type="date" name="work_date" value="{{ today }}">
+        <input type="number" name="minutes" min="0" step="5" placeholder="minutes" required>
+        <input name="summary" placeholder="what was done" style="flex:1">
+        <button type="submit">Add</button>
+      </div>
+    </form>
+    <form method="post" action="/work-orders/{{ w.number }}/part">
+      <h3>Add a part</h3>
+      <div class="row">
+        <input name="part_number" list="parts" placeholder="part number" required>
+        <datalist id="parts">{% for p in parts %}<option value="{{ p.part_number }}">{{ p.description }}</option>{% endfor %}</datalist>
+        <input type="number" name="quantity" value="1" step="0.5" min="0" style="width:80px">
+        <input type="number" name="unit_cost" step="0.01" min="0" placeholder="unit cost" style="width:110px">
+        <button type="submit">Add</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h2>Technician notes</h2>
+  {% for n in notes %}
+  <div class="note">
+    <div class="meta">{{ n.technician or 'Unknown' }} &middot; work date {{ n.work_date or 'n/a' }} &middot; {{ n.duration or 'no duration' }}</div>
+    <p>{{ n.summary }}</p>
+  </div>
+  {% else %}
+  <p class="sub">No notes yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}{% set active = 'reports' %}
+{% block body %}
+<div class="row" style="justify-content:space-between;align-items:flex-end">
+  <div>
+    <h1>Reports</h1>
+    <div class="sub">{{ facility.name }} &middot; PM period {{ comp.period }}</div>
+  </div>
+  <form method="get" class="row">
+    <input type="number" name="year" value="{{ year }}" style="width:90px">
+    <input type="number" name="month" value="{{ month }}" min="1" max="12" style="width:70px">
+    <button type="submit">Show</button>
+  </form>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>PM compliance {{ comp.period }}</h2>
+    <div class="row" style="justify-content:space-between">
+      <div class="stat"><div class="l">Percent</div>
+        <div class="n {{ 'good' if comp.percent and comp.percent >= 90 else ('warn' if comp.percent and comp.percent >= 75 else 'bad') }}">{{ comp.percent if comp.percent is not none else 'n/a' }}{% if comp.percent is not none %}%{% endif %}</div>
+      </div>
+      <div class="sub">{{ comp.counting }} / {{ comp.issued }} issued PMs count</div>
+    </div>
+    <div class="bar" style="margin:8px 0 14px"><span style="width:{{ comp.percent or 0 }}%"></span></div>
+    <table>
+      <thead><tr><th>Counted</th><th>Asset</th><th>Why</th></tr></thead>
+      <tbody>
+      {% for r in comp.counted %}
+        <tr><td class="mono"><a href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+            <td class="mono">{{ r.asset }}</td><td class="sub">{{ r.reason }}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="sub">Nothing issued or nothing counted.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Overdue repairs</h2>
+    <div class="sub">{{ od.open_repairs }} open repairs as of {{ od.as_of }}</div>
+    <h3>Over 30 days</h3>
+    <table>
+      <tbody>
+      {% for r in od.over_30_days[:12] %}
+        <tr><td class="mono"><a href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+            <td class="sub">{{ r.short_description }}</td><td class="mono bad">{{ r.age }}d</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="good">None.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>No update in 14 days</h3>
+    <table>
+      <tbody>
+      {% for r in od.no_update_14_days[:12] %}
+        <tr><td class="mono"><a href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+            <td class="sub">{{ r.state }}</td><td class="mono warn">{{ r.idle }}d</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="good">None.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Compliance by technician</h2>
+    <table>
+      <thead><tr><th>Technician</th><th>Issued</th><th>Counting</th><th>Percent</th></tr></thead>
+      <tbody>
+      {% for t in per_tech %}
+        <tr><td>{{ t.name }}</td><td class="mono">{{ t.issued }}</td><td class="mono">{{ t.counting }}</td>
+            <td class="mono {{ 'good' if t.percent and t.percent >= 90 else 'warn' }}">{{ t.percent }}%</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="sub">No PMs assigned. Assign the batch to get per-tech numbers.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Touch time by class</h2>
+    <table>
+      <thead><tr><th>Class</th><th>Lines</th><th>Avg min</th><th>Min</th><th>Max</th></tr></thead>
+      <tbody>
+      {% for r in touch %}
+        <tr><td>{{ r.class_name or 'unclassified' }}</td><td class="mono">{{ r.n }}</td>
+            <td class="mono">{{ r.avg_min }}</td><td class="mono">{{ r.min_min }}</td><td class="mono">{{ r.max_min }}</td></tr>
+      {% else %}
+        <tr><td colspan="5" class="sub">No labour lines logged yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>Parts spend</h3>
+    <table>
+      <thead><tr><th>Part</th><th>Uses</th><th>Qty</th><th>Spend</th></tr></thead>
+      <tbody>
+      {% for r in parts %}
+        <tr><td class="mono">{{ r.part_number }}</td><td class="mono">{{ r.uses }}</td>
+            <td class="mono">{{ r.qty }}</td><td class="mono">${{ r.spend or 0 }}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="sub">No parts recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

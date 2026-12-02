@@ -1,0 +1,135 @@
+{% extends "base.html" %}{% set active = 'dash' %}
+{% block body %}
+<div class="row" style="justify-content:space-between;align-items:flex-end">
+  <div>
+    <h1>{{ facility.name }}</h1>
+    <div class="sub">{{ today.strftime('%A %B %d, %Y') }} &middot; site {{ facility.site_code }}</div>
+  </div>
+  <div class="row">
+    <a href="/work-orders"><button>Work queue</button></a>
+    <a href="/pm"><button class="primary">PM batch</button></a>
+  </div>
+</div>
+
+<div class="grid g4" style="margin-top:16px">
+  <div class="card stat">
+    <div class="l">Open work orders</div>
+    <div class="n">{{ open_total }}</div>
+    <div class="sub">{{ open_by_state.get('New Request', 0) }} new requests, {{ open_by_state.get('Waiting for Parts', 0) }} waiting on parts</div>
+  </div>
+  <div class="card stat">
+    <div class="l">PM compliance {{ comp.period }}</div>
+    <div class="n {{ 'good' if comp.percent and comp.percent >= 90 else ('warn' if comp.percent and comp.percent >= 75 else 'bad') }}">
+      {{ comp.percent if comp.percent is not none else 'n/a' }}{% if comp.percent is not none %}%{% endif %}
+    </div>
+    <div class="bar"><span style="width:{{ comp.percent or 0 }}%"></span></div>
+    <div class="sub">{{ comp.counting }} of {{ comp.issued }} count toward the month</div>
+  </div>
+  <div class="card stat">
+    <div class="l">PMs issued this month</div>
+    <div class="n">{{ comp.issued }}</div>
+    <div class="sub">Window {{ comp.window[0] }} to {{ comp.window[1] }}{% if next_month_due %} &middot; {{ next_month_due }} due next month{% endif %}</div>
+  </div>
+  <div class="card stat">
+    <div class="l">Repairs over 30 days</div>
+    <div class="n {{ 'bad' if od.over_30_days else 'good' }}">{{ od.over_30_days|length }}</div>
+    <div class="sub">{{ od.no_update_14_days|length }} with no update past 14 days</div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Whose move is it</h2>
+    {% if comp.not_counted %}
+    <table>
+      <thead><tr><th>Work order</th><th>Asset</th><th>State</th><th>Reason it does not count</th></tr></thead>
+      <tbody>
+      {% for r in comp.not_counted[:10] %}
+        <tr>
+          <td><a class="mono" href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+          <td class="mono">{{ r.asset }}</td>
+          <td>{{ r.state }}</td>
+          <td class="sub">{{ r.reason }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="sub">Every PM issued this month counts. Nothing is parked.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Open by state</h2>
+    <table>
+      <tbody>
+      {% for label, n in open_by_state.items() %}
+        <tr><td>{{ label }}</td><td class="mono" style="text-align:right">{{ n }}</td></tr>
+      {% else %}
+        <tr><td class="sub">No open work orders.</td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>Overdue repairs</h3>
+    {% if od.over_30_days %}
+      {% for it in od.over_30_days[:6] %}
+      <div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0">
+        <span><a class="mono" href="/work-orders/{{ it.number }}">{{ it.number }}</a> {{ it.asset }}</span>
+        <span class="bad mono">{{ it.age }}d</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="sub">No repair older than 30 days.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Recent activity</h2>
+    <table>
+      <thead><tr><th>Work order</th><th>Type</th><th>State</th><th>Updated</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+        <tr>
+          <td><a class="mono" href="/work-orders/{{ r.number }}">{{ r.number }}</a><div class="sub">{{ r.short_description }}</div></td>
+          <td class="sub">{{ r.work_order_type }}</td>
+          <td><span class="badge {{ 'b-ok' if r.state == 3 else ('b-new' if r.state == 1 else ('b-wait' if r.state in (10,12,15,16) else 'b-wip')) }}">{{ state_label(r.state) }}</span></td>
+          <td class="sub mono">{{ r.updated_at[:16] }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Open a repair</h2>
+    <form method="post" action="/work-orders">
+      <input type="hidden" name="facility_id" value="{{ facility.id }}">
+      <div class="formrow">
+        <label>Control number<input name="control_number" placeholder="050029349" required></label>
+        <label>Type
+          <select name="work_order_type">
+            <option>Repair Request</option>
+            <option>Incident Report</option>
+            <option>Safety Inspection</option>
+          </select>
+        </label>
+        <label>Priority
+          <select name="priority">
+            {% for k, v in PRIORITY.items() %}<option value="{{ k }}" {{ 'selected' if k == 3 }}>{{ v }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Assign to
+          <select name="assigned_to"><option value="">Unassigned</option>
+            {% for t in techs %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="wide">Short description<input name="short_description" placeholder="Infusion pump alarms on occlusion"></label>
+        <label class="wide">Description<textarea name="description" rows="3" placeholder="Caller states, error code, what was tried"></textarea></label>
+      </div>
+      <div style="margin-top:10px"><button class="primary" type="submit">Create work order</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

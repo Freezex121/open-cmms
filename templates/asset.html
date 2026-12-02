@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% set active = 'assets' %}
+{% block body %}
+<h1><span class="mono">{{ a.control_number }}</span> {{ a.description }}</h1>
+<div class="sub">{{ a.manufacturer or '' }} {{ a.model or '' }} &middot; serial {{ a.serial_number or 'n/a' }} &middot; {{ a.class_name or 'unclassified' }}</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Record</h2>
+    <table><tbody>
+      <tr><th style="width:150px">Install status</th><td>{{ a.install_status }}</td></tr>
+      <tr><th>Facility / department</th><td>{{ facility.name }} {{ ('/ ' + a.dept_name) if a.dept_name }}</td></tr>
+      <tr><th>Location</th><td>{{ a.location or '' }}</td></tr>
+      <tr><th>PO / purchase date</th><td class="mono">{{ a.po_number or '' }} {{ a.purchase_date or '' }}</td></tr>
+      <tr><th>Acquisition cost</th><td class="mono">{{ '$%.2f'|format(a.acquisition_cost) if a.acquisition_cost else '' }}</td></tr>
+      <tr><th>Under contract</th><td>{{ 'Yes' if a.under_contract else 'No' }}</td></tr>
+      <tr><th>PM procedure</th><td>{{ a.pm_procedure or 'none' }} {{ a.pm_procedure_title or '' }}</td></tr>
+    </tbody></table>
+  </div>
+  <div class="card">
+    <h2>PM schedule</h2>
+    <table>
+      <thead><tr><th>Level</th><th>Every</th><th>Due</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for s in sched %}
+        <tr>
+          <td>{{ s.level }}</td>
+          <td class="mono">{{ s.interval_months }} mo</td>
+          <td class="mono {{ 'bad' if s.next_due <= today.isoformat() }}">{{ s.next_due }}</td>
+          <td class="sub">{{ 'active' if s.active else 'inactive' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="sub">No PM on this device. Either it is not in the PM program or it was retired.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h3>History</h3>
+    <table>
+      <thead><tr><th>Number</th><th>Type</th><th>State</th><th>Opened</th><th>Closed</th></tr></thead>
+      <tbody>
+      {% for h in hist %}
+        <tr>
+          <td class="mono"><a href="/work-orders/{{ h.number }}">{{ h.number }}</a></td>
+          <td class="sub">{{ h.work_order_type }}</td>
+          <td class="sub">{{ state_label(h.state) }}</td>
+          <td class="mono sub">{{ h.opened_at[:10] }}</td>
+          <td class="mono sub">{{ (h.closed_at or '')[:10] }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="sub">No work orders on record.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

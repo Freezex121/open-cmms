@@ -1,0 +1,92 @@
+{% extends "base.html" %}{% set active = 'pm' %}
+{% block body %}
+{% if request.query_params.get('issued') is not none %}
+<div class="card" style="border-color:#1d4a2a;margin-bottom:12px">
+  Issued {{ request.query_params.get('issued') }} work orders for {{ year }}-{{ '%02d'|format(month) }}. Re-running is safe: already-issued assets are skipped.
+</div>
+{% endif %}
+<div class="row" style="justify-content:space-between;align-items:flex-end">
+  <div>
+    <h1>PM batch</h1>
+    <div class="sub">{{ facility.name }} &middot; {{ year }}-{{ '%02d'|format(month) }} &middot; window {{ window[0] }} to {{ window[1] }} &middot; {{ wd }} working days</div>
+  </div>
+  <form method="get" class="row">
+    <input type="number" name="year" value="{{ year }}" style="width:90px">
+    <input type="number" name="month" value="{{ month }}" min="1" max="12" style="width:70px">
+    <button type="submit">Show</button>
+  </form>
+</div>
+
+<div class="grid g4" style="margin-top:14px">
+  <div class="card stat">
+    <div class="l">Issued</div><div class="n">{{ comp.issued }}</div>
+    <div class="sub">one per device per month</div>
+  </div>
+  <div class="card stat">
+    <div class="l">Counting</div><div class="n good">{{ comp.counting }}</div>
+    <div class="sub">closed or in a counting wait state</div>
+  </div>
+  <div class="card stat">
+    <div class="l">Not counting</div><div class="n {{ 'bad' if comp.not_counted else 'good' }}">{{ comp.not_counted|length }}</div>
+    <div class="sub">new, in progress, or closed late</div>
+  </div>
+  <div class="card stat">
+    <div class="l">Compliance</div>
+    <div class="n {{ 'good' if comp.percent and comp.percent >= 90 else 'warn' }}">{{ comp.percent if comp.percent is not none else 'n/a' }}{% if comp.percent is not none %}%{% endif %}</div>
+    <div class="bar"><span style="width:{{ comp.percent or 0 }}%"></span></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h2>Issue next month</h2>
+  <p class="sub">Creates the PM work orders due for every active schedule on or before the end of the selected month. The issue date is the first of the month; the next due date is counted from that issue date, not from the close date.</p>
+  <form method="post" action="/pm/issue" class="row">
+    <input type="hidden" name="facility_id" value="{{ facility.id }}">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <select name="tech_id"><option value="">Leave unassigned</option>
+      {% for t in facility_techs|default([]) %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+    </select>
+    <button class="primary" type="submit">Issue {{ year }}-{{ '%02d'|format(month) }} batch</button>
+  </form>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h2>Schedules due by {{ window[1] }}</h2>
+    <table>
+      <thead><tr><th>Control</th><th>Device</th><th>Class</th><th>Due</th></tr></thead>
+      <tbody>
+      {% for d in due %}
+        <tr>
+          <td class="mono"><a href="/assets/{{ d.control_number }}">{{ d.control_number }}</a></td>
+          <td>{{ d.description }}</td>
+          <td class="sub">{{ d.class_name or '' }}</td>
+          <td class="mono {{ 'bad' if d.next_due <= window[1] }}">{{ d.next_due }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="sub">Every schedule is beyond this window.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Not counting, and why</h2>
+    <table>
+      <thead><tr><th>Work order</th><th>Asset</th><th>State</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for r in comp.not_counted %}
+        <tr>
+          <td class="mono"><a href="/work-orders/{{ r.number }}">{{ r.number }}</a></td>
+          <td class="mono">{{ r.asset }}</td>
+          <td>{{ r.state }}</td>
+          <td class="sub">{{ r.reason }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="good">All issued PMs count this month.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
