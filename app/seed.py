@@ -258,8 +258,8 @@ def main():
              "1" if state == 3 else None,
              random.choice(["2", "3", "4"]) if state == 3 else None,
              tech["id"] if state == 3 else None,
-             ((opened + dt.timedelta(days=random.randint(0, 8))).isoformat() + " 16:00:00")
-             if (state == 3 or days_ago < 20) else opened.isoformat() + " 09:00:00"))
+             (min(opened + dt.timedelta(days=random.randint(0, 8)), today).isoformat()
+              + " 16:00:00") if (state == 3 or days_ago < 20) else opened.isoformat() + " 09:00:00"))
         wid = cur.lastrowid
         if state == 3:
             c.execute("""INSERT INTO wo_item (wo_id, kind, tech_id, work_date, minutes, summary)

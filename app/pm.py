@@ -112,6 +112,13 @@ def _vendor_wo_before(conn, asset_id, issue_day: dt.date) -> bool:
     return row is not None
 
 
+NOT_COUNTING_REASON = {
+    1: "not started. An untouched PM scores zero",
+    2: "worked on but never closed and never blocked",
+    3: "closed, but the close date is outside the month",
+}
+
+
 def compliance(conn, facility_id: int, year: int, month: int,
                tech_id: int | None = None) -> dict:
     """Monthly PM compliance, exactly the GHTM formula, with the reason per work order."""
@@ -134,15 +141,16 @@ def compliance(conn, facility_id: int, year: int, month: int,
         st = r["state"]
         closed = parse_date(r["closed_at"])
         if st == 3 and closed and issue_day <= closed <= due_day:
-            counted.append((r, "closed in month"))
+            counted.append((r, "closed inside the month"))
         elif st in PM_COUNTING_STATES:
-            counted.append((r, f"wait state: {_label(st)}"))
+            counted.append((r, f"{_label(st).lower()}: documented block, so it counts"))
         elif st == 12 and _vendor_wo_before(conn, r["asset_id"], issue_day):
-            counted.append((r, "vendor service open before PM issue"))
+            counted.append((r, "vendor service was already open when the PM issued"))
         elif st == 3:
-            not_counted.append((r, f"closed {closed}, outside the month"))
+            not_counted.append((r, f"closed {closed}, which falls outside the month"))
         else:
-            not_counted.append((r, f"state: {_label(st)}"))
+            not_counted.append((r, NOT_COUNTING_REASON.get(
+                st, f"{_label(st).lower()}, which does not count")))
 
     total = len(rows)
     num = len(counted)
